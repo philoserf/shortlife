@@ -590,11 +590,14 @@
         "Personal data is stored only in this browser and is used solely to compute the display. It is never sent anywhere.";
       const HINT_PROGRAMMED =
         "Device programmed. Settings persist in this browser until reset.";
+      const HINT_UNSAVED =
+        "Device programmed, but this browser did not save it. Reloading will lose these settings.";
 
       // localStorage throws when the browser blocks site data — private windows,
       // a "block cookies" setting, a full quota. Every access goes through these
       // two, so a blocked store costs persistence and nothing else: the device
       // still programs and ticks, it just forgets. Writing null removes the key.
+      // writeStore returns whether the write landed, so Program can say if not.
       function readStore(key) {
         try {
           return localStorage.getItem(key);
@@ -606,7 +609,10 @@
         try {
           if (value === null) localStorage.removeItem(key);
           else localStorage.setItem(key, value);
-        } catch (_) {}
+          return true;
+        } catch (_) {
+          return false;
+        }
       }
 
       // --- populate country dropdown ---
@@ -626,12 +632,15 @@
 
       // --- sex toggle ---
       let sex = null;
+      // The only writer of sex, so aria-pressed cannot drift from it. null clears.
+      function setSex(value) {
+        sex = value;
+        for (const b of $("sex").children)
+          b.setAttribute("aria-pressed", String(b.dataset.sex === value));
+      }
       $("sex").addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-sex]");
-        if (!btn) return;
-        sex = btn.dataset.sex;
-        for (const b of $("sex").children)
-          b.setAttribute("aria-pressed", String(b === btn));
+        if (btn) setSex(btn.dataset.sex);
       });
 
       // --- config state ---
@@ -660,7 +669,6 @@
       let shownOver = null;
       let shownAge = "";
       let shownRemain = "";
-      let shownLabel = "";
 
       function render() {
         if (!cfg) return;
@@ -682,6 +690,7 @@
         if (over !== shownOver) {
           $("screen").classList.toggle("over", over);
           $("sub").textContent = over ? "beyond expectancy" : "of life lived";
+          $("statLabel").textContent = over ? "over by" : "remaining";
           shownOver = over;
         }
 
@@ -691,11 +700,6 @@
         if (age !== shownAge) {
           $("statAge").textContent = age;
           shownAge = age;
-        }
-        const label = remainY >= 0 ? "remaining" : "over by";
-        if (label !== shownLabel) {
-          $("statLabel").textContent = label;
-          shownLabel = label;
         }
         const remain = fmtYears(Math.abs(remainY));
         if (remain !== shownRemain) {
@@ -791,7 +795,6 @@
         shownOver = null;
         shownAge = "";
         shownRemain = "";
-        shownLabel = "";
         showBack("form");
         showFace("back"); // unprogrammed: present the panel
       }
@@ -807,11 +810,11 @@
         const birth = $("birth").value;
         const country = countrySel.value;
         if (!sex) {
-          flash("Select a sex for the WHO table.");
+          setHint("Select a sex for the WHO table.", true);
           return;
         }
         if (!birth) {
-          flash("Enter your birthday.");
+          setHint("Enter your birthday.", true);
           return;
         }
         const c = { name, sex, birth, country };
@@ -819,12 +822,12 @@
         // the only way derive() can refuse what this panel produces is the date.
         const d = derive(c);
         if (!d) {
-          flash("Birthday can't be in the future.");
+          setHint("Birthday can't be in the future.", true);
           return;
         }
-        writeStore(STORE, JSON.stringify(c)); // the stored shape, not the derived one
+        const saved = writeStore(STORE, JSON.stringify(c)); // the stored shape, not the derived one
         start(d);
-        $("hint").textContent = HINT_PROGRAMMED;
+        setHint(saved ? HINT_PROGRAMMED : HINT_UNSAVED);
       });
 
       $("reset").addEventListener("click", () => {
@@ -832,17 +835,19 @@
         stop();
         $("name").value = "";
         $("birth").value = "";
-        sex = null;
-        for (const b of $("sex").children)
-          b.setAttribute("aria-pressed", "false");
-        $("hint").textContent = HINT_PRIVACY;
+        setSex(null);
+        setHint(HINT_PRIVACY);
       });
 
-      function flash(msg) {
+      // The only writer of #hint. An error is red for 2.2s; every call cancels the
+      // previous fade, so an old timer cannot touch a newer message.
+      let hintTimer = null;
+      function setHint(text, isError = false) {
         const h = $("hint");
-        h.textContent = msg;
-        h.style.color = "var(--accent)";
-        setTimeout(() => (h.style.color = ""), 2200);
+        clearTimeout(hintTimer);
+        h.textContent = text;
+        h.style.color = isError ? "var(--accent)" : "";
+        if (isError) hintTimer = setTimeout(() => (h.style.color = ""), 2200);
       }
 
       // --- brightness ---
@@ -881,11 +886,9 @@
         $("name").value = d.name;
         $("birth").value = d.birth;
         countrySel.value = d.country;
-        sex = d.sex;
-        for (const btn of $("sex").children)
-          btn.setAttribute("aria-pressed", String(btn.dataset.sex === sex));
+        setSex(d.sex);
         start(d);
-        $("hint").textContent = HINT_PROGRAMMED;
+        setHint(HINT_PROGRAMMED);
       })();
 
       // The opening face is set above; animate only the flips the user asks for.

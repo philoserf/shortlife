@@ -101,14 +101,18 @@ Everything lives in `public/index.html`: markup, styles, and the tick logic.
   else opens on the panel.
 - **Brightness** — `+` / `−` write a `--brightness` custom property on `:root`,
   applied as `filter: brightness()` on `.screen` only, clamped to 0.35–1.4.
+- **Panel state** — `setHint()` is the only writer of `#hint`, because it also owns
+  the timer that fades an error's red. `setSex()` is the only writer of `sex` and the
+  buttons' `aria-pressed`. Write neither directly.
 
 ### Persistence
 
 Two `localStorage` keys, both written eagerly, and every access goes through
 `readStore` / `writeStore` — `localStorage` throws outright when the browser
 blocks site data, and an unguarded read in `restore()` leaves the page stranded
-on a dead front face. Writing `null` removes a key. Add no raw `localStorage`
-call outside those two functions:
+on a dead front face. Writing `null` removes a key. `writeStore` returns
+`false` when the write failed; **Program device** uses that to say the settings were
+not saved. Add no raw `localStorage` call outside those two functions:
 
 - `shortlife.v3` — the config JSON (`name`, `sex`, `birth`, `country`), written by
   **Program device** and restored on load.
