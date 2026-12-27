@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Single-page static web app — a browser emulation of Dries Depoorter's _Shortlife v3_
 clock (displays `age / WHO-life-expectancy × 100`, ticking in real time). Vanilla
 HTML/CSS/JS in one `public/index.html`. No build, no framework, no runtime dependencies,
-no tests.
+with persistence regression tests run via `bun test`.
 
 ## Commands
 
@@ -119,7 +119,7 @@ say the settings were not saved. Add no raw `localStorage` call outside those tw
   **Program device** and restored on load.
 - `shortlife.v3.b` — brightness, written on every `+` / `−`.
 
-**Reset removes only `shortlife.v3`** — brightness deliberately persists across a
+**Reset removes only `shortlife.v3`** — failed removal triggers a warning while clearing the session. Brightness deliberately persists across a
 reset. All personal data stays in the browser; it is never transmitted. The page
 itself makes no network calls. Anything on the live page that is not in the file —
 markup referencing `/cdn-cgi/`, and the inline `__CF$cv$params` script that loads

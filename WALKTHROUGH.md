@@ -305,10 +305,15 @@ The panel is filled from `d`, not `c`, so it shows exactly what the device is ru
       function derive(c) {
         if (!c || typeof c !== "object") return null;
         if (c.sex !== "male" && c.sex !== "female") return null;
+        if (typeof c.birth !== "string") return null;
         const birthMs = new Date(c.birth + "T00:00:00").getTime();
         if (!Number.isFinite(birthMs) || birthMs > Date.now()) return null;
-        const country = c.country in LE ? c.country : "World";
+        const country =
+          typeof c.country === "string" && Object.hasOwn(LE, c.country)
+            ? c.country
+            : "World";
         const le = LE[country][c.sex === "male" ? 0 : 1];
+        if (!Number.isFinite(le) || le <= 0) return null;
         return {
           // A hand-edited payload can hold anything; everything downstream of
           // here treats name as a string.
@@ -593,16 +598,21 @@ The handler builds the same four-key object that `restore()` reads, runs it thro
 
 ```js
       $("reset").addEventListener("click", () => {
-        writeStore(STORE, null);
+        const removed = writeStore(STORE, null);
         stop();
         $("name").value = "";
         $("birth").value = "";
         setSex(null);
-        setHint(HINT_PRIVACY);
+        setHint(
+          removed
+            ? HINT_PRIVACY
+            : "Reset this session only. Saved settings may reappear on reload.",
+          !removed,
+        );
       });
 ```
 
-Reset removes only the config key. Brightness stays in `shortlife.v3.b`. The country dropdown keeps its current selection. `HINT_PRIVACY` duplicates the hint's text in the markup, and a comment above the constant asks you to keep the two in step.
+Reset attempts to remove only the config key. If removal fails, the session still resets and the panel warns that saved settings may reappear. Brightness stays in `shortlife.v3.b`. The country dropdown keeps its current selection. `HINT_PRIVACY` duplicates the hint's text in the markup, and a comment above the constant asks you to keep the two in step.
 
 ### Validation messages
 
@@ -643,4 +653,4 @@ Every hint goes through `setHint()`. An error replaces the hint text and turns a
 
 ## Tooling
 
-The only check is formatting. `task check` runs `bun fmt --check` and `task fmt` runs `bun fmt`, Bun's built-in formatter. `bunfig.toml` sets `embeddedLanguageFormatting = "off"`; prose wrap is preserved by default. `bun fmt` skips what `.gitignore` lists, so `.wrangler/` is left alone. There are no tests and no CI, and pushing doesn't deploy anything.
+Run `bun test` for persistence regression tests. `task check` runs `bun fmt --check` and `task fmt` runs `bun fmt`, Bun's built-in formatter. `bunfig.toml` sets `embeddedLanguageFormatting = "off"`; prose wrap is preserved by default. `bun fmt` skips what `.gitignore` lists, so `.wrangler/` is left alone. There is no CI, and pushing doesn't deploy anything.

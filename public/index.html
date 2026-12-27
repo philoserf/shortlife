@@ -731,10 +731,15 @@
       function derive(c) {
         if (!c || typeof c !== "object") return null;
         if (c.sex !== "male" && c.sex !== "female") return null;
+        if (typeof c.birth !== "string") return null;
         const birthMs = new Date(c.birth + "T00:00:00").getTime();
         if (!Number.isFinite(birthMs) || birthMs > Date.now()) return null;
-        const country = c.country in LE ? c.country : "World";
+        const country =
+          typeof c.country === "string" && Object.hasOwn(LE, c.country)
+            ? c.country
+            : "World";
         const le = LE[country][c.sex === "male" ? 0 : 1];
+        if (!Number.isFinite(le) || le <= 0) return null;
         return {
           // A hand-edited payload can hold anything; everything downstream of
           // here treats name as a string.
@@ -836,12 +841,17 @@
       });
 
       $("reset").addEventListener("click", () => {
-        writeStore(STORE, null);
+        const removed = writeStore(STORE, null);
         stop();
         $("name").value = "";
         $("birth").value = "";
         setSex(null);
-        setHint(HINT_PRIVACY);
+        setHint(
+          removed
+            ? HINT_PRIVACY
+            : "Reset this session only. Saved settings may reappear on reload.",
+          !removed,
+        );
       });
 
       // The only writer of #hint. An error is red for 2.2s; every call cancels the
