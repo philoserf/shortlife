@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.2
+
+### Changed
+
+- Formatter settings moved from `.prettierrc.json` to `bunfig.toml`. `.prettierignore` is gone, since the one path it listed is no longer used.
+- An `.editorconfig` now sets indentation, line endings and trailing whitespace for editors.
+- The Cloudflare Worker's compatibility date is now 2026-12-01. Nothing on the page depends on it.
+
+### Fixed
+
+- When the browser refuses to save a device (site data blocked, or storage full), the page no longer says "Settings persist in this browser". The device still runs, but the panel stays open and says that reloading will lose the settings.
+- A second error message in the programming panel stays red for its full 2.2 seconds, instead of losing its colour when the first one's time runs out.
+- An error's red no longer carries over onto the "Device programmed" message, or onto the privacy text after Reset.
+
+Saved devices are kept, and no percentage moves: the storage format and the life-expectancy figures are unchanged.
+
 ## 1.1.1
 
 ### Changed
