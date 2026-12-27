@@ -203,11 +203,14 @@ Every `localStorage` access goes through two functions. `localStorage` throws, r
         try {
           if (value === null) localStorage.removeItem(key);
           else localStorage.setItem(key, value);
-        } catch (_) {}
+          return true;
+        } catch (_) {
+          return false;
+        }
       }
 ```
 
-A blocked store therefore reads as empty and swallows writes. The device still works but forgets everything on reload. Passing `null` removes a key, and that is how Reset clears the config.
+A blocked store therefore reads as empty, and a write to it returns `false` instead of throwing. The device still works but forgets everything on reload. Passing `null` removes a key, and that is how Reset clears the config.
 
 ### Statements that run at load
 
@@ -234,18 +237,21 @@ The birthday picker's `max` is set to today's **local** date. The `en-CA` locale
       $("birth").max = new Date().toLocaleDateString("en-CA");
 ```
 
-The sex control is a pair of buttons with one delegated listener. The choice lives in the variable `sex`, and `aria-pressed` mirrors it:
+The sex control is a pair of buttons with one delegated listener. The choice lives in the variable `sex`, and `aria-pressed` mirrors it. `setSex()` is the only function that writes either, and Reset and `restore()` call it too:
 
 `public/index.html` — sex toggle
 
 ```js
       let sex = null;
+      // The only writer of sex, so aria-pressed cannot drift from it. null clears.
+      function setSex(value) {
+        sex = value;
+        for (const b of $("sex").children)
+          b.setAttribute("aria-pressed", String(b.dataset.sex === value));
+      }
       $("sex").addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-sex]");
-        if (!btn) return;
-        sex = btn.dataset.sex;
-        for (const b of $("sex").children)
-          b.setAttribute("aria-pressed", String(b === btn));
+        if (btn) setSex(btn.dataset.sex);
       });
 ```
 
@@ -283,11 +289,9 @@ Brightness comes first, from the `shortlife.v3.b` key. If the key is missing, `p
         $("name").value = d.name;
         $("birth").value = d.birth;
         countrySel.value = d.country;
-        sex = d.sex;
-        for (const btn of $("sex").children)
-          btn.setAttribute("aria-pressed", String(btn.dataset.sex === sex));
+        setSex(d.sex);
         start(d);
-        $("hint").textContent = HINT_PROGRAMMED;
+        setHint(HINT_PROGRAMMED);
       })();
 ```
 
@@ -379,7 +383,6 @@ The inputs were `{name:"Ada", sex:"female", birth:"1990-06-15", country:"Belgium
         shownOver = null;
         shownAge = "";
         shownRemain = "";
-        shownLabel = "";
         showBack("form");
         showFace("back"); // unprogrammed: present the panel
       }
@@ -459,7 +462,7 @@ The first line shows that `serialFor("")` produces the same placeholder `stop()`
         }
 ```
 
-The percentage is formatted to seven decimals and split at the dot into the large whole part and the smaller fraction. The DOM is written only when the string has changed. `shownPct` and its four siblings hold what is currently on screen. Because `stop()` blanks the nodes directly, it has to reset these too, or the next `start()` would skip writing a node it believes is already correct.
+The percentage is formatted to seven decimals and split at the dot into the large whole part and the smaller fraction. The DOM is written only when the string has changed. `shownPct` and its three siblings hold what is currently on screen. Because `stop()` blanks the nodes directly, it has to reset these too, or the next `start()` would skip writing a node it believes is already correct.
 
 How often a write actually happens depends on the lifespan, as this transcript shows:
 
@@ -479,6 +482,7 @@ The rest of the frame works the same way, comparing before writing:
         if (over !== shownOver) {
           $("screen").classList.toggle("over", over);
           $("sub").textContent = over ? "beyond expectancy" : "of life lived";
+          $("statLabel").textContent = over ? "over by" : "remaining";
           shownOver = over;
         }
 
@@ -487,7 +491,7 @@ The rest of the frame works the same way, comparing before writing:
         const age = fmtYears(Math.max(0, ageY));
 ```
 
-Past 100% the `over` class recolours the screen and the caption changes. The stat line's label switches from "remaining" to "over by" at the same instant (`remainY >= 0`), and the remaining time is shown as an absolute value. The last statement, `anim = requestAnimationFrame(render);`, keeps the loop going. The `if (!cfg) return;` guard at the top is what ends it: once `stop()` clears `cfg`, the next frame does nothing and schedules nothing.
+Past 100% the `over` class recolours the screen and the caption changes. The stat line's label switches from "remaining" to "over by" in the same block, and the remaining time is shown as an absolute value. The last statement, `anim = requestAnimationFrame(render);`, keeps the loop going. The `if (!cfg) return;` guard at the top is what ends it: once `stop()` clears `cfg`, the next frame does nothing and schedules nothing.
 
 As the comment in `render()` says, `derive()` refuses future birthdays, so `livedMs` can't be negative when the device is programmed. The two `Math.max(0, …)` clamps only matter if the system clock moves backwards afterwards.
 
@@ -555,11 +559,11 @@ These switch the card's face or the back's contents and nothing else. The loop k
         const birth = $("birth").value;
         const country = countrySel.value;
         if (!sex) {
-          flash("Select a sex for the WHO table.");
+          setHint("Select a sex for the WHO table.", true);
           return;
         }
         if (!birth) {
-          flash("Enter your birthday.");
+          setHint("Enter your birthday.", true);
           return;
         }
         const c = { name, sex, birth, country };
@@ -567,16 +571,21 @@ These switch the card's face or the back's contents and nothing else. The loop k
         // the only way derive() can refuse what this panel produces is the date.
         const d = derive(c);
         if (!d) {
-          flash("Birthday can't be in the future.");
+          setHint("Birthday can't be in the future.", true);
           return;
         }
-        writeStore(STORE, JSON.stringify(c)); // the stored shape, not the derived one
+        const saved = writeStore(STORE, JSON.stringify(c)); // the stored shape, not the derived one
         start(d);
-        $("hint").textContent = HINT_PROGRAMMED;
+        if (!saved) {
+          // start() turned to the front, where nobody would see the warning.
+          showBack("form");
+          showFace("back");
+        }
+        setHint(saved ? HINT_PROGRAMMED : HINT_UNSAVED);
       });
 ```
 
-The handler builds the same four-key object that `restore()` reads, runs it through the same `derive()`, and stores `c`, not `d`. A date input's `value` is either `""` or a valid `YYYY-MM-DD`, so once the two checks pass, a future date is the only remaining reason `derive()` could refuse. `start(d)` doesn't call `stop()` first, so the `shown*` cache survives. That's safe, because the cache still matches the DOM and the new config's first frame overwrites whatever differs.
+The handler builds the same four-key object that `restore()` reads, runs it through the same `derive()`, and stores `c`, not `d`. A date input's `value` is either `""` or a valid `YYYY-MM-DD`, so once the two checks pass, a future date is the only remaining reason `derive()` could refuse. If the browser refused the write, the device still runs, but the handler turns the card back to the open panel, where the hint says the settings were not saved. `start(d)` doesn't call `stop()` first, so the `shown*` cache survives. That's safe, because the cache still matches the DOM and the new config's first frame overwrites whatever differs.
 
 ### Reset
 
@@ -588,10 +597,8 @@ The handler builds the same four-key object that `restore()` reads, runs it thro
         stop();
         $("name").value = "";
         $("birth").value = "";
-        sex = null;
-        for (const b of $("sex").children)
-          b.setAttribute("aria-pressed", "false");
-        $("hint").textContent = HINT_PRIVACY;
+        setSex(null);
+        setHint(HINT_PRIVACY);
       });
 ```
 
@@ -599,18 +606,22 @@ Reset removes only the config key. Brightness stays in `shortlife.v3.b`. The cou
 
 ### Validation messages
 
-`public/index.html` — `flash`
+`public/index.html` — `setHint`
 
 ```js
-      function flash(msg) {
+      // The only writer of #hint. An error is red for 2.2s; every call cancels the
+      // previous fade, so an old timer cannot touch a newer message.
+      let hintTimer = null;
+      function setHint(text, isError = false) {
         const h = $("hint");
-        h.textContent = msg;
-        h.style.color = "var(--accent)";
-        setTimeout(() => (h.style.color = ""), 2200);
+        clearTimeout(hintTimer);
+        h.textContent = text;
+        h.style.color = isError ? "var(--accent)" : "";
+        if (isError) hintTimer = setTimeout(() => (h.style.color = ""), 2200);
       }
 ```
 
-The message replaces the hint text and turns accent red for 2.2 seconds. The text itself stays until the next successful program or reset. Each call starts its own timer, so if a second message arrives within 2.2 seconds, the first call's timer clears its colour early. The hint has `aria-live="polite"`, so screen readers announce each message.
+Every hint goes through `setHint()`. An error replaces the hint text and turns accent red for 2.2 seconds; the text itself stays until the next message, a successful program or a reset. Each call cancels the previous timer, so a second error gets its full 2.2 seconds and a success or privacy message is never red. The hint has `aria-live="polite"`, so screen readers can announce a message that appears while the panel is showing: the errors, the unsaved warning and the privacy text after Reset. "Device programmed" is written after the panel is hidden, so it is only there to be read when ⚙ reopens it.
 
 ### Brightness
 
