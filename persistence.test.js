@@ -12,19 +12,24 @@ const config = {
   country: "Belgium",
 };
 
+// blocked: "writes" is a full quota, where reads and removals still work; "all"
+// is blocked site data, where every localStorage access throws.
 function load(fields = {}, { blocked = false, expectancy } = {}) {
   const data = new Map([
     [key, JSON.stringify({ ...config, ...fields })],
     [key + ".b", "0.70"],
   ]);
   const storage = {
-    getItem: (k) => data.get(k) ?? null,
+    getItem(k) {
+      if (blocked === "all") throw Error("blocked");
+      return data.get(k) ?? null;
+    },
     setItem(k, v) {
       if (blocked) throw Error("blocked");
       data.set(k, v);
     },
     removeItem(k) {
-      if (blocked) throw Error("blocked");
+      if (blocked === "all") throw Error("blocked");
       data.delete(k);
     },
   };
@@ -36,6 +41,7 @@ function load(fields = {}, { blocked = false, expectancy } = {}) {
       return (nodes[id] ??= {
         children: [],
         style: {},
+        value: "",
         appendChild() {},
         classList: { toggle() {}, remove() {} },
         addEventListener(event, handler) {
@@ -122,8 +128,21 @@ for (const expectancy of [0, -1, NaN, Infinity]) {
   });
 }
 
-for (const blocked of [false, true]) {
-  test(`reset with removal blocked = ${blocked}`, () => {
+test("valid config loads without Object.hasOwn (Safari before 15.4)", () => {
+  const { hasOwn } = Object;
+  Object.hasOwn = undefined;
+  let page;
+  try {
+    page = load();
+  } finally {
+    Object.hasOwn = hasOwn;
+  }
+  expect(page.nodes.country.value).toBe("Belgium");
+  expect(page.ticking()).toBe(true);
+});
+
+for (const blocked of [false, "writes", "all"]) {
+  test(`reset with blocked = ${blocked}`, () => {
     const { nodes, data, ticking } = load({}, { blocked });
     nodes.bFlip.click();
     nodes.bEdit.click();
@@ -133,16 +152,16 @@ for (const blocked of [false, true]) {
     expect(nodes.name.value).toBe("");
     expect(nodes.birth.value).toBe("");
     expect(nodes.country.value).toBe("Belgium");
-    expect(data.has(key)).toBe(blocked);
+    expect(data.has(key)).toBe(blocked === "all");
     expect(data.get(key + ".b")).toBe("0.70");
     expect(nodes.hint.textContent).toContain(
-      blocked ? "may reappear" : "Personal data",
+      blocked === "all" ? "were not removed" : "Personal data",
     );
   });
 }
 
 test("failed save keeps the clock running and warning visible", () => {
-  const { nodes, ticking } = load({}, { blocked: true });
+  const { nodes, ticking } = load({}, { blocked: "writes" });
   nodes.bFlip.click();
   nodes.bEdit.click();
   nodes.program.click();
@@ -150,4 +169,20 @@ test("failed save keeps the clock running and warning visible", () => {
   expect(nodes.setup.hidden).toBe(false);
   expect(nodes.hint.textContent).toContain("did not save");
   expect(ticking()).toBe(true);
+});
+
+test("reset after an unsaved program does not say settings may return", () => {
+  const { nodes, ticking } = load({}, { blocked: "all" });
+  expect(ticking()).toBe(false);
+  nodes.sex.click({
+    target: { closest: () => ({ dataset: { sex: "female" } }) },
+  });
+  nodes.birth.value = config.birth;
+  nodes.program.click();
+  expect(nodes.hint.textContent).toContain("did not save");
+  expect(ticking()).toBe(true);
+  nodes.reset.click();
+  expect(nodes.hint.textContent).toContain("Any settings saved earlier");
+  expect(nodes.hint.textContent).not.toContain("reappear");
+  expect(ticking()).toBe(false);
 });

@@ -48,13 +48,13 @@ The Worker has no script. It serves `public/` and nothing else, and only at the 
   "routes": [{ "pattern": "shortlife.philoserf.com", "custom_domain": true }],
 ```
 
-The second address is switched off because `localStorage` belongs to an origin. A device programmed at any other address would be invisible at the real one. `task deploy` runs the formatting check before uploading:
+The second address is switched off because `localStorage` belongs to an origin. A device programmed at any other address would be invisible at the real one. `task deploy` runs the formatting check and the tests before uploading:
 
 `Taskfile.yml` — `deploy`
 
 ```yaml
   deploy:
-    desc: Check formatting, then deploy to Cloudflare
+    desc: Check formatting and tests, then deploy to Cloudflare
     cmds:
       - task: check
       - |
@@ -309,7 +309,8 @@ The panel is filled from `d`, not `c`, so it shows exactly what the device is ru
         const birthMs = new Date(c.birth + "T00:00:00").getTime();
         if (!Number.isFinite(birthMs) || birthMs > Date.now()) return null;
         const country =
-          typeof c.country === "string" && Object.hasOwn(LE, c.country)
+          typeof c.country === "string" &&
+          Object.prototype.hasOwnProperty.call(LE, c.country)
             ? c.country
             : "World";
         const le = LE[country][c.sex === "male" ? 0 : 1];
@@ -603,16 +604,11 @@ The handler builds the same four-key object that `restore()` reads, runs it thro
         $("name").value = "";
         $("birth").value = "";
         setSex(null);
-        setHint(
-          removed
-            ? HINT_PRIVACY
-            : "Reset this session only. Saved settings may reappear on reload.",
-          !removed,
-        );
+        setHint(removed ? HINT_PRIVACY : HINT_BLOCKED, !removed);
       });
 ```
 
-Reset attempts to remove only the config key. If removal fails, the session still resets and the panel warns that saved settings may reappear. Brightness stays in `shortlife.v3.b`. The country dropdown keeps its current selection. `HINT_PRIVACY` duplicates the hint's text in the markup, and a comment above the constant asks you to keep the two in step.
+Reset attempts to remove only the config key. If removal fails, the session still resets and the panel says that anything saved earlier was not removed. The wording is conditional because a blocked store can't be read either, so the page doesn't know whether anything was saved. Brightness stays in `shortlife.v3.b`. The country dropdown keeps its current selection. `HINT_PRIVACY` duplicates the hint's text in the markup, and a comment above the constant asks you to keep the two in step.
 
 ### Validation messages
 
@@ -653,4 +649,4 @@ Every hint goes through `setHint()`. An error replaces the hint text and turns a
 
 ## Tooling
 
-Run `bun test` for persistence regression tests. `task check` runs `bun fmt --check` and `task fmt` runs `bun fmt`, Bun's built-in formatter. `bunfig.toml` sets `embeddedLanguageFormatting = "off"`; prose wrap is preserved by default. `bun fmt` skips what `.gitignore` lists, so `.wrangler/` is left alone. There is no CI, and pushing doesn't deploy anything.
+`task check` runs `bun fmt --check` and then `task test`, the persistence regression tests (`bun test`); `task fmt` runs `bun fmt`, Bun's built-in formatter. `bunfig.toml` sets `embeddedLanguageFormatting = "off"`; prose wrap is preserved by default. `bun fmt` skips what `.gitignore` lists, so `.wrangler/` is left alone. There is no CI, and pushing doesn't deploy anything.

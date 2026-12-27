@@ -592,6 +592,9 @@
         "Device programmed. Settings persist in this browser until reset.";
       const HINT_UNSAVED =
         "Device programmed, but this browser did not save it. Reloading will lose these settings.";
+      // Must hold whether or not anything was ever saved: a blocked store can't say.
+      const HINT_BLOCKED =
+        "This browser is blocking storage. Any settings saved earlier were not removed.";
 
       // localStorage throws when the browser blocks site data — private windows,
       // a "block cookies" setting, a full quota. Every access goes through these
@@ -735,7 +738,8 @@
         const birthMs = new Date(c.birth + "T00:00:00").getTime();
         if (!Number.isFinite(birthMs) || birthMs > Date.now()) return null;
         const country =
-          typeof c.country === "string" && Object.hasOwn(LE, c.country)
+          typeof c.country === "string" &&
+          Object.prototype.hasOwnProperty.call(LE, c.country)
             ? c.country
             : "World";
         const le = LE[country][c.sex === "male" ? 0 : 1];
@@ -846,12 +850,7 @@
         $("name").value = "";
         $("birth").value = "";
         setSex(null);
-        setHint(
-          removed
-            ? HINT_PRIVACY
-            : "Reset this session only. Saved settings may reappear on reload.",
-          !removed,
-        );
+        setHint(removed ? HINT_PRIVACY : HINT_BLOCKED, !removed);
       });
 
       // The only writer of #hint. An error is red for 2.2s; every call cancels the

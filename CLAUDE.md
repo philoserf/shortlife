@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Single-page static web app — a browser emulation of Dries Depoorter's _Shortlife v3_
 clock (displays `age / WHO-life-expectancy × 100`, ticking in real time). Vanilla
-HTML/CSS/JS in one `public/index.html`. No build, no framework, no runtime dependencies,
-with persistence regression tests run via `bun test`.
+HTML/CSS/JS in one `public/index.html`. No build, no framework, no runtime dependencies.
+The persistence regression tests are in `persistence.test.js`.
 
 ## Commands
 
@@ -16,7 +16,8 @@ task            # list tasks
 task setup      # brew bundle --file=Brewfile (installs go-task, bun)
 task update     # brew upgrade the toolchain to current versions
 task fmt        # bun fmt
-task check      # bun fmt --check  (verify without writing)
+task test       # bun test  (persistence regression tests)
+task check      # bun fmt --check, then task test  (verify without writing)
 task serve      # bunx wrangler dev --port 8000  → http://localhost:8000
 task deploy     # task check, then bunx wrangler deploy
 ```
