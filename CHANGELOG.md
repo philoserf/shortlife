@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.3
+
+### Changed
+
+- The repo now has regression tests for saving, loading and resetting a device. `task check` runs them after the formatting check, so a deploy does too.
+
+### Fixed
+
+- When the browser blocks storage, Reset no longer shows the ordinary privacy text as if it had worked. The device still goes blank, but the panel now says that any settings saved earlier were not removed.
+- Some damaged saved setups stopped the page as it loaded. Now a saved country that isn't one of the table's own entries falls back to World, and a saved birthday that isn't text opens the programming panel.
+
+Saved devices are kept, and no percentage moves: the storage format and the life-expectancy figures are unchanged.
+
 ## 1.1.2
 
 ### Changed
