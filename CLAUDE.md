@@ -98,7 +98,8 @@ Everything lives in `public/index.html`: markup, styles, and the tick logic.
 - **Which face opens** — `start()` shows the plate and turns to the front; `stop()`
   shows the panel and **turns to the back**. Every transition goes through one of
   those two, so a valid stored config opens on the ticking front and anything
-  else opens on the panel.
+  else opens on the panel. One exception follows `start()`: when **Program device**
+  could not save, it turns back to the open panel so the warning in `#hint` is seen.
 - **Brightness** — `+` / `−` write a `--brightness` custom property on `:root`,
   applied as `filter: brightness()` on `.screen` only, clamped to 0.35–1.4.
 - **Panel state** — `setHint()` is the only writer of `#hint`, because it also owns
@@ -111,8 +112,8 @@ Two `localStorage` keys, both written eagerly, and every access goes through
 `readStore` / `writeStore` — `localStorage` throws outright when the browser
 blocks site data, and an unguarded read in `restore()` leaves the page stranded
 on a dead front face. Writing `null` removes a key. `writeStore` returns
-`false` when the write failed; **Program device** uses that to say the settings were
-not saved. Add no raw `localStorage` call outside those two functions:
+`false` when the write failed; **Program device** uses that to stay on the panel and
+say the settings were not saved. Add no raw `localStorage` call outside those two functions:
 
 - `shortlife.v3` — the config JSON (`name`, `sex`, `birth`, `country`), written by
   **Program device** and restored on load.

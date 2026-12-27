@@ -827,6 +827,11 @@
         }
         const saved = writeStore(STORE, JSON.stringify(c)); // the stored shape, not the derived one
         start(d);
+        if (!saved) {
+          // start() turned to the front, where nobody would see the warning.
+          showBack("form");
+          showFace("back");
+        }
         setHint(saved ? HINT_PROGRAMMED : HINT_UNSAVED);
       });
 

@@ -576,11 +576,16 @@ These switch the card's face or the back's contents and nothing else. The loop k
         }
         const saved = writeStore(STORE, JSON.stringify(c)); // the stored shape, not the derived one
         start(d);
+        if (!saved) {
+          // start() turned to the front, where nobody would see the warning.
+          showBack("form");
+          showFace("back");
+        }
         setHint(saved ? HINT_PROGRAMMED : HINT_UNSAVED);
       });
 ```
 
-The handler builds the same four-key object that `restore()` reads, runs it through the same `derive()`, and stores `c`, not `d`. A date input's `value` is either `""` or a valid `YYYY-MM-DD`, so once the two checks pass, a future date is the only remaining reason `derive()` could refuse. If the browser refused the write, the device still runs, and the hint says the settings were not saved. `start(d)` doesn't call `stop()` first, so the `shown*` cache survives. That's safe, because the cache still matches the DOM and the new config's first frame overwrites whatever differs.
+The handler builds the same four-key object that `restore()` reads, runs it through the same `derive()`, and stores `c`, not `d`. A date input's `value` is either `""` or a valid `YYYY-MM-DD`, so once the two checks pass, a future date is the only remaining reason `derive()` could refuse. If the browser refused the write, the device still runs, but the handler turns the card back to the open panel, where the hint says the settings were not saved. `start(d)` doesn't call `stop()` first, so the `shown*` cache survives. That's safe, because the cache still matches the DOM and the new config's first frame overwrites whatever differs.
 
 ### Reset
 
@@ -616,7 +621,7 @@ Reset removes only the config key. Brightness stays in `shortlife.v3.b`. The cou
       }
 ```
 
-Every hint goes through `setHint()`. An error replaces the hint text and turns accent red for 2.2 seconds; the text itself stays until the next message, a successful program or a reset. Each call cancels the previous timer, so a second error gets its full 2.2 seconds and a success or privacy message is never red. The hint has `aria-live="polite"`, so screen readers announce each message.
+Every hint goes through `setHint()`. An error replaces the hint text and turns accent red for 2.2 seconds; the text itself stays until the next message, a successful program or a reset. Each call cancels the previous timer, so a second error gets its full 2.2 seconds and a success or privacy message is never red. The hint has `aria-live="polite"`, so screen readers can announce a message that appears while the panel is showing: the errors, the unsaved warning and the privacy text after Reset. "Device programmed" is written after the panel is hidden, so it is only there to be read when ⚙ reopens it.
 
 ### Brightness
 
