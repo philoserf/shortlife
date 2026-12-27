@@ -23,10 +23,16 @@ tasks:
     cmds:
       - bun fmt
 
+  test:
+    desc: Run the persistence regression tests
+    cmds:
+      - bun test
+
   check:
-    desc: Verify formatting without writing
+    desc: Verify formatting without writing, then run the tests
     cmds:
       - bun fmt --check
+      - task: test
 
   serve:
     desc: Serve public/ locally at http://localhost:8000, as the Worker does
@@ -34,7 +40,7 @@ tasks:
       - bunx wrangler dev --port 8000
 
   deploy:
-    desc: Check formatting, then deploy to Cloudflare
+    desc: Check formatting and tests, then deploy to Cloudflare
     cmds:
       - task: check
       - |
