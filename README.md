@@ -25,6 +25,8 @@ Everything — markup, styles, the tick logic, and the life-expectancy table —
 
 A memento, not medical advice.
 
+See the [architectural decision records](docs/adr/) for why Shortlife works this way.
+
 ## License
 
 [MIT](LICENSE) © Mark Ayers

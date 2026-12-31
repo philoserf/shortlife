@@ -56,6 +56,8 @@ instead — no machine has one today.
 
 ## Architecture
 
+Read [docs/adr/](docs/adr/) before proposing architectural changes. For a new decision, follow the existing records, take the next four-digit number and link any superseded record both ways.
+
 Everything lives in `public/index.html`: markup, styles, and the tick logic.
 
 - **`LE`** — WHO Global Health Observatory life expectancy at birth, bundled in the
